@@ -1,0 +1,425 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'activeChallengeId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'activeChallengeId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && data.activeChallengeId is string
+        && data.activeChallengeId.size() <= 128
+        && (data.activeChallengeId == '' || isValidId(data.activeChallengeId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChallenge(data, userId, challengeId) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'name', 'baseName', 'runNumber', 'size', 'phases',
+        'p1Target', 'p2Target', 'dailyLoss', 'maxLoss', 'ddType', 'minDays',
+        'consistency', 'currentPhase', 'status', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'baseName', 'runNumber', 'size', 'phases',
+          'p1Target', 'p2Target', 'dailyLoss', 'maxLoss', 'ddType', 'minDays',
+          'consistency', 'currentPhase', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == challengeId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.baseName is string && data.baseName.size() <= 120
+        && data.runNumber is int && data.runNumber >= 1 && data.runNumber <= 10000
+        && data.size is number && data.size >= 100 && data.size <= 100000000
+        && data.phases is int && data.phases >= 0 && data.phases <= 3
+        && data.p1Target is number && data.p1Target >= 0 && data.p1Target <= 100
+        && data.p2Target is number && data.p2Target >= 0 && data.p2Target <= 100
+        && data.dailyLoss is number && data.dailyLoss > 0 && data.dailyLoss <= 50
+        && data.maxLoss is number && data.maxLoss > 0 && data.maxLoss <= 80
+        && data.ddType is string && data.ddType.size() <= 16 && (data.ddType == 'static' || data.ddType == 'trailing')
+        && data.minDays is int && data.minDays >= 0 && data.minDays <= 365
+        && data.consistency is number && data.consistency >= 0 && data.consistency <= 100
+        && data.currentPhase is int && data.currentPhase >= 0 && data.currentPhase <= 3
+        && data.status is string && data.status.size() <= 16
+        && (data.status == 'ACTIVE' || data.status == 'FUNDED' || data.status == 'FAILED')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChallengeRecord(data, userId, recordId) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'challengeId', 'name', 'size', 'phases', 'ddType',
+        'outcome', 'completedAtBarTime', 'savedAtIso', 'finalEquity', 'netProfit',
+        'returnPct', 'tradesCount', 'winRate', 'profitFactor', 'maxDDPct',
+        'tradingDays', 'createdAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'challengeId', 'name', 'size', 'phases', 'ddType',
+          'outcome', 'completedAtBarTime', 'savedAtIso', 'finalEquity', 'netProfit',
+          'returnPct', 'tradesCount', 'winRate', 'profitFactor', 'maxDDPct',
+          'tradingDays', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == recordId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.challengeId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.size is number && data.size >= 100 && data.size <= 100000000
+        && data.phases is int && data.phases >= 0 && data.phases <= 3
+        && data.ddType is string && data.ddType.size() <= 16 && (data.ddType == 'static' || data.ddType == 'trailing')
+        && data.outcome is string && data.outcome.size() <= 24 && (data.outcome == 'MASTER_PASSED' || data.outcome == 'FAILED')
+        && data.completedAtBarTime is number
+        && data.savedAtIso is string && data.savedAtIso.size() <= 40
+        && data.finalEquity is number
+        && data.netProfit is number
+        && data.returnPct is number
+        && data.tradesCount is int && data.tradesCount >= 0 && data.tradesCount <= 1000000
+        && data.winRate is number && data.winRate >= 0 && data.winRate <= 100
+        && data.profitFactor is string && data.profitFactor.size() <= 24
+        && data.maxDDPct is number && data.maxDDPct >= 0 && data.maxDDPct <= 100
+        && data.tradingDays is int && data.tradingDays >= 0 && data.tradingDays <= 36500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSymbol(sym) {
+      return sym is string && sym.size() <= 16
+        && sym in ['XAUUSD', 'MNQ', 'NQ', 'SP500', 'BTCUSDT', 'ETHUSDT', 'SOLUSDT'];
+    }
+
+    function isValidTimeframe(tf) {
+      return tf is string && tf.size() <= 8
+        && tf in ['1m', '5m', '15m', '30m', '1h', '4h', '1d', '1w', '1M'];
+    }
+
+    function isValidStrategyParams(sp) {
+      return sp is map
+        && sp.keys().hasAll([
+          'strategy', 'direction', 'ictLookback', 'ictKillzone', 'crtMode',
+          'crtBars', 'srPivot', 'srTol', 'mssLookback', 'mssConfirmBars',
+          'htfBiasFilter', 'partialTP', 'atrRegimeGuard', 'riskPct', 'minRR',
+          'autoBE', 'maxDayTrades'
+        ])
+        && sp.keys().hasOnly([
+          'strategy', 'direction', 'ictLookback', 'ictKillzone', 'crtMode',
+          'crtBars', 'srPivot', 'srTol', 'mssLookback', 'mssConfirmBars',
+          'htfBiasFilter', 'partialTP', 'atrRegimeGuard', 'sizingMode', 'fixedLots',
+          'riskPct', 'minRR', 'autoBE', 'maxDayTrades'
+        ])
+        && sp.strategy is string && sp.strategy.size() <= 24
+        && sp.strategy in ['ict', 'crt', 'sr', 'session', 'mss_retest', 'mss_momentum']
+        && sp.direction is string && sp.direction.size() <= 12
+        && sp.direction in ['both', 'long', 'short']
+        && sp.ictLookback is int && sp.ictLookback >= 1 && sp.ictLookback <= 500
+        && sp.ictKillzone is bool
+        && sp.crtMode is string && sp.crtMode.size() <= 12 && (sp.crtMode == 'htf' || sp.crtMode == 'bars')
+        && sp.crtBars is int && sp.crtBars >= 1 && sp.crtBars <= 500
+        && sp.srPivot is int && sp.srPivot >= 1 && sp.srPivot <= 200
+        && sp.srTol is number && sp.srTol >= 0 && sp.srTol <= 50
+        && sp.mssLookback is int && sp.mssLookback >= 1 && sp.mssLookback <= 500
+        && sp.mssConfirmBars is int && sp.mssConfirmBars >= 1 && sp.mssConfirmBars <= 200
+        && sp.htfBiasFilter is bool
+        && sp.partialTP is bool
+        && sp.atrRegimeGuard is bool
+        && (!('sizingMode' in sp) || (sp.sizingMode is string && sp.sizingMode.size() <= 12 && (sp.sizingMode == 'risk' || sp.sizingMode == 'lots')))
+        && (!('fixedLots' in sp) || (sp.fixedLots is number && sp.fixedLots >= 0.01 && sp.fixedLots <= 1000))
+        && sp.riskPct is number && sp.riskPct > 0 && sp.riskPct <= 10
+        && sp.minRR is number && sp.minRR >= 0.5 && sp.minRR <= 20
+        && sp.autoBE is bool
+        && sp.maxDayTrades is int && sp.maxDayTrades >= 1 && sp.maxDayTrades <= 100;
+    }
+
+    function isValidExecutionSettings(es) {
+      return es is map
+        && es.keys().hasAll([
+          'commissionPerUnit', 'slippagePts', 'riskGateEnabled',
+          'maxRiskPctGate', 'dailyBufferPct'
+        ])
+        && es.keys().hasOnly([
+          'commissionPerUnit', 'slippagePts', 'riskGateEnabled',
+          'maxRiskPctGate', 'dailyBufferPct'
+        ])
+        && es.commissionPerUnit is number && es.commissionPerUnit >= 0 && es.commissionPerUnit <= 1000
+        && es.slippagePts is number && es.slippagePts >= 0 && es.slippagePts <= 1000
+        && es.riskGateEnabled is bool
+        && es.maxRiskPctGate is number && es.maxRiskPctGate > 0 && es.maxRiskPctGate <= 25
+        && es.dailyBufferPct is number && es.dailyBufferPct >= 0 && es.dailyBufferPct <= 50;
+    }
+
+    function isValidIndicators(ind) {
+      return ind is map
+        && ind.keys().hasAll(['fvg', 'pdhl', 'swings', 'patterns', 'ema20', 'ema50', 'ema200', 'bb', 'vwap'])
+        && ind.keys().hasOnly(['fvg', 'pdhl', 'swings', 'patterns', 'ema20', 'ema50', 'ema200', 'bb', 'vwap'])
+        && ind.fvg is bool && ind.pdhl is bool && ind.swings is bool
+        && ind.patterns is bool && ind.ema20 is bool && ind.ema50 is bool
+        && ind.ema200 is bool && ind.bb is bool && ind.vwap is bool;
+    }
+
+    function isValidWinningSetup(data, userId, setupId) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'fingerprint', 'name', 'source', 'symbol',
+        'isCustomCSV', 'timeframe', 'strategyParams', 'executionSettings',
+        'wins', 'trades', 'winRatePct', 'profitFactor', 'netPnlDollars',
+        'maxDdPct', 'passedCount', 'breachedCount', 'pinned',
+        'savedAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'fingerprint', 'name', 'source', 'symbol',
+          'isCustomCSV', 'timeframe', 'strategyParams', 'executionSettings',
+          'wins', 'trades', 'winRatePct', 'profitFactor', 'netPnlDollars',
+          'maxDdPct', 'passedCount', 'breachedCount', 'pinned',
+          'savedAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == setupId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.fingerprint is string && data.fingerprint.size() >= 1 && data.fingerprint.size() <= 512
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.source is string && data.source.size() <= 24
+        && data.source in ['backtest', 'optimizer', 'benchmark', 'ai', 'manual']
+        && isValidSymbol(data.symbol)
+        && data.isCustomCSV is bool
+        && isValidTimeframe(data.timeframe)
+        && isValidStrategyParams(data.strategyParams)
+        && isValidExecutionSettings(data.executionSettings)
+        && data.wins is int && data.wins >= 0 && data.wins <= 1000000
+        && data.trades is int && data.trades >= 0 && data.trades <= 1000000
+        && data.winRatePct is number && data.winRatePct >= 0 && data.winRatePct <= 100
+        && data.profitFactor is number && data.profitFactor >= 0 && data.profitFactor <= 1000
+        && data.netPnlDollars is number
+        && data.maxDdPct is number && data.maxDdPct >= 0 && data.maxDdPct <= 100
+        && data.passedCount is int && data.passedCount >= 0 && data.passedCount <= 100000
+        && data.breachedCount is int && data.breachedCount >= 0 && data.breachedCount <= 100000
+        && data.pinned is bool
+        && data.savedAtIso is string && data.savedAtIso.size() <= 40
+        && data.updatedAtIso is string && data.updatedAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTerminalSettings(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'symbol', 'startYear', 'endYear', 'activeTF', 'mode',
+        'autoRestartMaster', 'autoRestartBreach', 'autoApplyPreset', 'autoSaveWinners',
+        'manualSizeMode', 'tradeUnits', 'manualSL', 'manualTP',
+        'playSpeedManual', 'playSpeedAuto', 'showSessions', 'subPaneMode',
+        'indicators', 'strategyParams', 'executionSettings', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'ownerId', 'symbol', 'startYear', 'endYear', 'activeTF', 'mode',
+          'autoRestartMaster', 'autoRestartBreach', 'autoApplyPreset', 'autoSaveWinners',
+          'manualSizeMode', 'tradeUnits', 'manualSL', 'manualTP',
+          'playSpeedManual', 'playSpeedAuto', 'showSessions', 'subPaneMode',
+          'indicators', 'strategyParams', 'executionSettings', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidSymbol(data.symbol)
+        && data.startYear is string && data.startYear.size() <= 20
+        && data.endYear is string && data.endYear.size() <= 20
+        && isValidTimeframe(data.activeTF)
+        && data.mode is string && data.mode.size() <= 12 && (data.mode == 'manual' || data.mode == 'auto')
+        && data.autoRestartMaster is bool
+        && data.autoRestartBreach is bool
+        && data.autoApplyPreset is bool
+        && data.autoSaveWinners is bool
+        && data.manualSizeMode is string && data.manualSizeMode.size() <= 12 && (data.manualSizeMode == 'risk' || data.manualSizeMode == 'units')
+        && data.tradeUnits is string && data.tradeUnits.size() <= 32
+        && data.manualSL is string && data.manualSL.size() <= 32
+        && data.manualTP is string && data.manualTP.size() <= 32
+        && data.playSpeedManual is number && data.playSpeedManual >= 1 && data.playSpeedManual <= 10000
+        && data.playSpeedAuto is number && data.playSpeedAuto >= 1 && data.playSpeedAuto <= 10000
+        && data.showSessions is bool
+        && data.subPaneMode is string && data.subPaneMode.size() <= 12 && data.subPaneMode in ['rsi', 'macd', 'vol', 'none']
+        && isValidIndicators(data.indicators)
+        && isValidStrategyParams(data.strategyParams)
+        && isValidExecutionSettings(data.executionSettings)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Collection Match Blocks
+    // ---------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId) && (resource == null || existing().uid == request.auth.uid);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeChallengeId', 'updatedAt']);
+      allow delete: if false;
+
+      match /challenges/{challengeId} {
+        allow get: if isOwner(userId) && isValidId(challengeId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(challengeId)
+          && isValidChallenge(incoming(), userId, challengeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(challengeId)
+          && isValidChallenge(incoming(), userId, challengeId)
+          && existing().ownerId == request.auth.uid
+          && existing().status != 'FAILED'
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userExists(userId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['currentPhase', 'status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'baseName', 'runNumber', 'size', 'phases', 'p1Target',
+              'p2Target', 'dailyLoss', 'maxLoss', 'ddType', 'minDays',
+              'consistency', 'currentPhase', 'status', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(challengeId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      match /records/{recordId} {
+        allow get: if isOwner(userId) && isValidId(recordId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(recordId)
+          && isValidChallengeRecord(incoming(), userId, recordId)
+          && incoming().createdAt == request.time
+          && userExists(userId);
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(recordId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      match /vault/{setupId} {
+        allow get: if isOwner(userId) && isValidId(setupId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(setupId)
+          && isValidWinningSetup(incoming(), userId, setupId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(setupId)
+          && isValidWinningSetup(incoming(), userId, setupId)
+          && existing().ownerId == request.auth.uid
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().fingerprint == existing().fingerprint
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userExists(userId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'updatedAtIso', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'source', 'strategyParams', 'executionSettings',
+              'wins', 'trades', 'winRatePct', 'profitFactor', 'netPnlDollars',
+              'maxDdPct', 'passedCount', 'breachedCount', 'pinned',
+              'updatedAtIso', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(setupId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      match /settings/{settingId} {
+        allow get: if isOwner(userId) && isValidId(settingId) && settingId == 'terminal' && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if false;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(settingId)
+          && settingId == 'terminal'
+          && isValidTerminalSettings(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(settingId)
+          && settingId == 'terminal'
+          && isValidTerminalSettings(incoming(), userId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userExists(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'symbol', 'startYear', 'endYear', 'activeTF', 'mode',
+            'autoRestartMaster', 'autoRestartBreach', 'autoApplyPreset', 'autoSaveWinners',
+            'manualSizeMode', 'tradeUnits', 'manualSL', 'manualTP',
+            'playSpeedManual', 'playSpeedAuto', 'showSessions', 'subPaneMode',
+            'indicators', 'strategyParams', 'executionSettings', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(settingId)
+          && settingId == 'terminal'
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

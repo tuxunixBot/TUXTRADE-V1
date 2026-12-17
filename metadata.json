@@ -1,0 +1,8 @@
+{
+  "name": "TuxTrade",
+  "description": "Institutional prop firm simulator, multi-timeframe bar replay terminal, and multi-confirmation strategy backtester.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

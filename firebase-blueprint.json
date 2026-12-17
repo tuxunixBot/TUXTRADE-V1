@@ -1,0 +1,500 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Minimal user root document anchored to Firebase Auth UID (no PII stored).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "activeChallengeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "activeChallengeId", "createdAt", "updatedAt"]
+    },
+    "Challenge": {
+      "title": "Challenge",
+      "description": "Prop firm challenge or funded account configuration owned by a user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "baseName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "runNumber": {
+          "type": "integer"
+        },
+        "size": {
+          "type": "number"
+        },
+        "phases": {
+          "type": "integer"
+        },
+        "p1Target": {
+          "type": "number"
+        },
+        "p2Target": {
+          "type": "number"
+        },
+        "dailyLoss": {
+          "type": "number"
+        },
+        "maxLoss": {
+          "type": "number"
+        },
+        "ddType": {
+          "type": "string",
+          "enum": ["static", "trailing"],
+          "maxLength": 16
+        },
+        "minDays": {
+          "type": "integer"
+        },
+        "consistency": {
+          "type": "number"
+        },
+        "currentPhase": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "FUNDED", "FAILED"],
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "baseName",
+        "runNumber",
+        "size",
+        "phases",
+        "p1Target",
+        "p2Target",
+        "dailyLoss",
+        "maxLoss",
+        "ddType",
+        "minDays",
+        "consistency",
+        "currentPhase",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChallengeRecord": {
+      "title": "ChallengeRecord",
+      "description": "Immutable completed prop challenge run metrics record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "challengeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "size": {
+          "type": "number"
+        },
+        "phases": {
+          "type": "integer"
+        },
+        "ddType": {
+          "type": "string",
+          "enum": ["static", "trailing"],
+          "maxLength": 16
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["MASTER_PASSED", "FAILED"],
+          "maxLength": 24
+        },
+        "completedAtBarTime": {
+          "type": "number"
+        },
+        "savedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "finalEquity": {
+          "type": "number"
+        },
+        "netProfit": {
+          "type": "number"
+        },
+        "returnPct": {
+          "type": "number"
+        },
+        "tradesCount": {
+          "type": "integer"
+        },
+        "winRate": {
+          "type": "number"
+        },
+        "profitFactor": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "maxDDPct": {
+          "type": "number"
+        },
+        "tradingDays": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "challengeId",
+        "name",
+        "size",
+        "phases",
+        "ddType",
+        "outcome",
+        "completedAtBarTime",
+        "savedAtIso",
+        "finalEquity",
+        "netProfit",
+        "returnPct",
+        "tradesCount",
+        "winRate",
+        "profitFactor",
+        "maxDDPct",
+        "tradingDays",
+        "createdAt"
+      ]
+    },
+    "WinningSetup": {
+      "title": "WinningSetup",
+      "description": "Saved winning strategy configuration & verified backtest summary.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fingerprint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "source": {
+          "type": "string",
+          "enum": ["backtest", "optimizer", "benchmark", "ai", "manual"],
+          "maxLength": 24
+        },
+        "symbol": {
+          "type": "string",
+          "enum": ["XAUUSD", "MNQ", "NQ", "SP500", "BTCUSDT", "ETHUSDT", "SOLUSDT"],
+          "maxLength": 16
+        },
+        "isCustomCSV": {
+          "type": "boolean"
+        },
+        "timeframe": {
+          "type": "string",
+          "enum": ["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w", "1M"],
+          "maxLength": 8
+        },
+        "strategyParams": {
+          "type": "object",
+          "description": "Strategy configuration parameters including optional sizingMode ('risk' | 'lots') and fixedLots."
+        },
+        "executionSettings": {
+          "type": "object"
+        },
+        "wins": {
+          "type": "integer"
+        },
+        "trades": {
+          "type": "integer"
+        },
+        "winRatePct": {
+          "type": "number"
+        },
+        "profitFactor": {
+          "type": "number"
+        },
+        "netPnlDollars": {
+          "type": "number"
+        },
+        "maxDdPct": {
+          "type": "number"
+        },
+        "passedCount": {
+          "type": "integer"
+        },
+        "breachedCount": {
+          "type": "integer"
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "savedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "fingerprint",
+        "name",
+        "source",
+        "symbol",
+        "isCustomCSV",
+        "timeframe",
+        "strategyParams",
+        "executionSettings",
+        "wins",
+        "trades",
+        "winRatePct",
+        "profitFactor",
+        "netPnlDollars",
+        "maxDdPct",
+        "passedCount",
+        "breachedCount",
+        "pinned",
+        "savedAtIso",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TerminalSettings": {
+      "title": "TerminalSettings",
+      "description": "User-scoped trading terminal preferences, strategy parameters, and indicator flags.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "symbol": {
+          "type": "string",
+          "enum": ["XAUUSD", "MNQ", "NQ", "SP500", "BTCUSDT", "ETHUSDT", "SOLUSDT"],
+          "maxLength": 16
+        },
+        "startYear": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "endYear": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "activeTF": {
+          "type": "string",
+          "enum": ["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w", "1M"],
+          "maxLength": 8
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["manual", "auto"],
+          "maxLength": 12
+        },
+        "autoRestartMaster": {
+          "type": "boolean"
+        },
+        "autoRestartBreach": {
+          "type": "boolean"
+        },
+        "autoApplyPreset": {
+          "type": "boolean"
+        },
+        "autoSaveWinners": {
+          "type": "boolean"
+        },
+        "manualSizeMode": {
+          "type": "string",
+          "enum": ["risk", "units"],
+          "maxLength": 12
+        },
+        "tradeUnits": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "manualSL": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "manualTP": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "playSpeedManual": {
+          "type": "number"
+        },
+        "playSpeedAuto": {
+          "type": "number"
+        },
+        "showSessions": {
+          "type": "boolean"
+        },
+        "subPaneMode": {
+          "type": "string",
+          "enum": ["rsi", "macd", "vol", "none"],
+          "maxLength": 12
+        },
+        "indicators": {
+          "type": "object"
+        },
+        "strategyParams": {
+          "type": "object",
+          "description": "Strategy configuration parameters including optional sizingMode ('risk' | 'lots') and fixedLots."
+        },
+        "executionSettings": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "symbol",
+        "startYear",
+        "endYear",
+        "activeTF",
+        "mode",
+        "autoRestartMaster",
+        "autoRestartBreach",
+        "autoApplyPreset",
+        "autoSaveWinners",
+        "manualSizeMode",
+        "tradeUnits",
+        "manualSL",
+        "manualTP",
+        "playSpeedManual",
+        "playSpeedAuto",
+        "showSessions",
+        "subPaneMode",
+        "indicators",
+        "strategyParams",
+        "executionSettings",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Root user document (no PII) anchoring user-owned trading subcollections."
+    },
+    "/users/{userId}/challenges/{challengeId}": {
+      "schema": { "$ref": "#/entities/Challenge" },
+      "description": "User's prop firm challenges and active challenge statuses."
+    },
+    "/users/{userId}/records/{recordId}": {
+      "schema": { "$ref": "#/entities/ChallengeRecord" },
+      "description": "Immutable archive of passed and breached prop challenge runs."
+    },
+    "/users/{userId}/vault/{setupId}": {
+      "schema": { "$ref": "#/entities/WinningSetup" },
+      "description": "Saved winning strategy setups vault."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/TerminalSettings" },
+      "description": "User's synced trading terminal configuration (doc id 'terminal')."
+    }
+  }
+}

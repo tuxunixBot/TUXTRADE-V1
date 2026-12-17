@@ -1,0 +1,101 @@
+//@version=6
+strategy("TuxTrade Gold Sweep + Delta", overlay=true, initial_capital=5000,
+     default_qty_type=strategy.fixed, default_qty_value=1,
+     commission_type=strategy.commission.cash_per_contract, commission_value=1.0,
+     slippage=2, pyramiding=0)
+
+// Gold: use on GC1! or MGC1!, 5-minute chart. Execute on XAUUSD.
+londonSess = input.session("0300-0600", "London window (New York time)")
+nySess     = input.session("0820-1100", "New York window")
+look       = input.int(20, "Divergence lookback (bars)", minval=5)
+confirmMax = input.int(3, "Bars allowed for confirmation", minval=1)
+bufTicks   = input.int(10, "Stop buffer (ticks)", minval=0)
+rr         = input.float(2.0, "Reward / risk", minval=1.5, step=0.1)
+maxTrades  = input.int(3, "Max trades per day", minval=1)
+maxStreak  = input.int(2, "Stop after consecutive losses", minval=1)
+tz         = "America/New_York"
+
+// Levels (previous day, no repaint)
+pdh = request.security(syminfo.tickerid, "D", high[1], lookahead=barmerge.lookahead_on)
+pdl = request.security(syminfo.tickerid, "D", low[1], lookahead=barmerge.lookahead_on)
+
+inON = not na(time(timeframe.period, "1800-0300", tz))
+var float onh = na
+var float onl = na
+if inON
+    onh := inON[1] ? math.max(onh, high) : high
+    onl := inON[1] ? math.min(onl, low) : low
+
+// Approximate delta from 1-minute candles (not true bid/ask order flow)
+ltf = request.security_lower_tf(syminfo.tickerid, "1", close > open ? volume : close < open ? -volume : 0.0)
+delta = array.size(ltf) > 0 ? array.sum(ltf) : 0.0
+cvd = ta.cum(delta)
+
+prevHigh = ta.highest(high, look)[1]
+prevLow  = ta.lowest(low, look)[1]
+prevCvdH = ta.highest(cvd, look)[1]
+prevCvdL = ta.lowest(cvd, look)[1]
+
+// Sweep + divergence
+sweepH = (high > pdh and close < pdh) or (not inON and high > onh and close < onh)
+sweepL = (low < pdl and close > pdl) or (not inON and low < onl and close > onl)
+bearDiv = high > prevHigh and cvd <= prevCvdH
+bullDiv = low < prevLow and cvd >= prevCvdL
+
+var int dir = 0
+var int setupBar = 0
+var float trigger = na
+var float stopLvl = na
+
+if barstate.isconfirmed and sweepH and bearDiv
+    dir := -1
+    setupBar := bar_index
+    trigger := low
+    stopLvl := high + bufTicks * syminfo.mintick
+if barstate.isconfirmed and sweepL and bullDiv
+    dir := 1
+    setupBar := bar_index
+    trigger := high
+    stopLvl := low - bufTicks * syminfo.mintick
+
+// Cancel stale or invalidated setups
+if dir != 0 and (bar_index - setupBar > confirmMax or (dir == 1 and low < stopLvl) or (dir == -1 and high > stopLvl))
+    dir := 0
+
+// Daily limits
+var int trades = 0
+var int streak = 0
+if ta.change(time("D")) != 0
+    trades := 0
+    streak := 0
+if strategy.closedtrades > nz(strategy.closedtrades[1])
+    streak := strategy.closedtrades.profit(strategy.closedtrades - 1) < 0 ? streak + 1 : 0
+
+inWindow = not na(time(timeframe.period, londonSess, tz)) or not na(time(timeframe.period, nySess, tz))
+canTrade = inWindow and strategy.position_size == 0 and trades < maxTrades and streak < maxStreak
+
+// Confirmation: close beyond the sweep candle
+longSig  = barstate.isconfirmed and canTrade and dir == 1 and bar_index > setupBar and close > trigger
+shortSig = barstate.isconfirmed and canTrade and dir == -1 and bar_index > setupBar and close < trigger
+
+if longSig
+    strategy.entry("L", strategy.long, alert_message="BUY XAUUSD dist=" + str.tostring(close - stopLvl))
+    strategy.exit("XL", "L", stop=stopLvl, limit=close + (close - stopLvl) * rr)
+    trades += 1
+    dir := 0
+if shortSig
+    strategy.entry("S", strategy.short, alert_message="SELL XAUUSD dist=" + str.tostring(stopLvl - close))
+    strategy.exit("XS", "S", stop=stopLvl, limit=close - (stopLvl - close) * rr)
+    trades += 1
+    dir := 0
+
+// Flat before the 5PM ET reset
+if hour(time, tz) == 15 and minute(time, tz) >= 50
+    strategy.close_all(comment="EOD")
+
+plot(pdh, "PDH", color.new(color.teal, 20), style=plot.style_linebr)
+plot(pdl, "PDL", color.new(color.orange, 20), style=plot.style_linebr)
+plot(inON ? na : onh, "Asia H", color.new(color.gray, 30), style=plot.style_linebr)
+plot(inON ? na : onl, "Asia L", color.new(color.gray, 30), style=plot.style_linebr)
+plotshape(longSig, "Long", shape.triangleup, location.belowbar, color.teal, size=size.small)
+plotshape(shortSig, "Short", shape.triangledown, location.abovebar, color.orange, size=size.small)
