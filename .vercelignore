@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+coverage/
+data/
+.aistudio/
+.git/
+*.log
+.env
+.env.local
+.env.*.local

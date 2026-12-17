@@ -1537,6 +1537,22 @@ export function createApiApp(): Express {
     res.status(404).json({ error: 'API endpoint not found.' });
   });
 
+  app.use(
+    (
+      err: unknown,
+      _req: Request,
+      res: Response,
+      next: (err?: unknown) => void
+    ) => {
+      if (res.headersSent) {
+        next(err);
+        return;
+      }
+      const message = err instanceof Error ? err.message : 'Internal server error.';
+      res.status(500).json({ error: message });
+    }
+  );
+
   return app;
 }
 
@@ -1544,7 +1560,8 @@ async function startServer() {
   const app = createApiApp();
 
   if (!isProd) {
-    const { createServer: createViteServer } = await import('vite');
+    const vitePkg = 'vite';
+    const { createServer: createViteServer } = (await import(vitePkg)) as typeof import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
